@@ -2021,7 +2021,19 @@ document.documentElement.classList.add('js');
   updateCount();
   if(_openCart){ try{ openDrawer('cart'); }catch(e){} }   // quay về từ trang kích hoạt với combo tất
   openDeepLinkInstant();   // MỞ NGAY trang đặt hàng của mẫu (?sp=) từ dữ liệu tĩnh, không chờ POS
+  // ⚡ RENDER NGAY từ snapshot tĩnh /products.json (CDN, ~tức thì) — KHÔNG chờ POS. Live cập nhật tồn/giá sau.
+  var _gridLive=false, _gridShown=false;
+  fetch('/products.json').then(function(r){return r.json();}).then(function(j){
+    if(_gridLive) return;                 // live đã tiếp quản -> bỏ qua snapshot
+    var list=(j&&j.san_pham)||[];
+    var P=list.filter(function(p){ if(!GIA[p.ma.toUpperCase()]) return false; if(!p.anh) return false; return p.variations.some(function(v){ return v.ton>0; }); });
+    P.forEach(function(p){ var seo=PNAME[(p.ma||'').toUpperCase()]; if(seo) p.ten=seo; });
+    P.forEach(function(p){ DABAN[(p.ma||'').toUpperCase()]=p.da_ban||0; });
+    if(!P.length || _gridLive) return;
+    PRODUCTS=P; loadinfo.style.display='none'; renderGrid(); _gridShown=true;
+  }).catch(function(){});
   fetch('/api/ton-kho').then(function(r){return r.json();}).then(function(j){
+    _gridLive=true;                        // live tiếp quản (dữ liệu tồn/giá mới nhất)
     var list=(j&&j.san_pham)||[];
     // chỉ giữ sản phẩm có trong bảng giá + còn ít nhất 1 biến thể còn hàng
     PRODUCTS=list.filter(function(p){
@@ -2034,14 +2046,14 @@ document.documentElement.classList.add('js');
     // Đổ số đã bán THẬT từ POS vào map DABAN (dùng cho badge "Đã bán X" ở thẻ + chi tiết + hero).
     PRODUCTS.forEach(function(p){ DABAN[(p.ma||'').toUpperCase()]=p.da_ban||0; });
     // Thứ tự = theo API trả về (đã sắp best-seller server-side: 5 mẫu mới lên đầu, còn lại theo số đã bán giảm dần). Giữ nguyên, không re-sort.
-    if(!PRODUCTS.length){ grid.innerHTML=''; loadinfo.textContent='Đang cập nhật sản phẩm, vui lòng nhắn Zalo để đặt hàng.'; return; }
+    if(!PRODUCTS.length){ if(!_gridShown){ grid.innerHTML=''; loadinfo.textContent='Đang cập nhật sản phẩm, vui lòng nhắn Zalo để đặt hàng.'; } return; }
     loadinfo.style.display='none';
-    renderGrid();
+    renderGrid(); _gridShown=true;
     loadAgg();
     openDeepLinkUpgrade();  // POS đã về -> điền màu/size/tồn thật vào modal đang mở (hoặc mở nếu chưa)
     if(_dlSize){ try{ if(modal.classList.contains('show') && SEL && SEL.prod && !SEL.prod._stub) selectSize(_dlSize); }catch(e){} }  // size chọn sẵn từ ?size=
     initHeroSlideshow();  // ảnh hero tự chạy qua các mẫu/màu + thông tin đổi theo, bấm ảnh mở trang đặt hàng
-  }).catch(function(){ grid.innerHTML=''; loadinfo.textContent='Không tải được sản phẩm. Vui lòng tải lại trang hoặc nhắn Zalo để đặt hàng.'; });
+  }).catch(function(){ if(!_gridShown){ grid.innerHTML=''; loadinfo.textContent='Không tải được sản phẩm. Vui lòng tải lại trang hoặc nhắn Zalo để đặt hàng.'; } });
 })();
 </script>
 </body>
