@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>window._snap=fetch('/products.json').then(function(r){return r.json();}).catch(function(){return null;});</script>
 <!-- Meta Pixel Code -->
 <script>
 !function(f,b,e,v,n,t,s)
@@ -2023,8 +2024,8 @@ document.documentElement.classList.add('js');
   openDeepLinkInstant();   // MỞ NGAY trang đặt hàng của mẫu (?sp=) từ dữ liệu tĩnh, không chờ POS
   // ⚡ RENDER NGAY từ snapshot tĩnh /products.json (CDN, ~tức thì) — KHÔNG chờ POS. Live cập nhật tồn/giá sau.
   var _gridLive=false, _gridShown=false;
-  fetch('/products.json').then(function(r){return r.json();}).then(function(j){
-    if(_gridLive) return;                 // live đã tiếp quản -> bỏ qua snapshot
+  (window._snap||Promise.resolve(null)).then(function(j){
+    if(_gridLive||!j) return;             // live đã tiếp quản / snapshot lỗi -> bỏ qua
     var list=(j&&j.san_pham)||[];
     var P=list.filter(function(p){ if(!GIA[p.ma.toUpperCase()]) return false; if(!p.anh) return false; return p.variations.some(function(v){ return v.ton>0; }); });
     P.forEach(function(p){ var seo=PNAME[(p.ma||'').toUpperCase()]; if(seo) p.ten=seo; });
