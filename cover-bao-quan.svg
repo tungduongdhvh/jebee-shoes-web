@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 562" role="img" aria-label="Cách bảo quản giày đế PU bền lâu">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F6E3DE"/>
+      <stop offset="0.55" stop-color="#F4EADB"/>
+      <stop offset="1" stop-color="#E7D9F4"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="562" fill="url(#bg)"/>
+  <!-- decorative sparkles -->
+  <path d="M120 90 l4 12 12 4 -12 4 -4 12 -4 -12 -12 -4 12 -4Z" fill="#EE6FA0"/>
+  <path d="M800 120 l3.5 10 10 3.5 -10 3.5 -3.5 10 -3.5 -10 -10 -3.5 10 -3.5Z" fill="#FDBA3B"/>
+  <path d="M835 400 l3 9 9 3 -9 3 -3 9 -3 -9 -9 -3 9 -3Z" fill="#8E5BD0"/>
+  <!-- title -->
+  <text x="60" y="130" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="900" fill="#8E2622">CẨM NANG BẢO QUẢN</text>
+  <text x="60" y="186" font-family="Segoe UI, Arial, sans-serif" font-size="52" font-weight="900" fill="#2A1D18">GIÀY ĐẾ PU</text>
+  <text x="62" y="232" font-family="Segoe UI, Arial, sans-serif" font-size="27" font-weight="800" fill="#6E1C19">bền lâu · không bong · không mủn</text>
+
+  <!-- big shoe -->
+  <g transform="translate(96,300)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M18 120 C8 60 40 26 120 22 C214 17 300 44 316 96 L320 120 Z" fill="#ffffff" stroke="#2A1D18" stroke-width="7"/>
+    <ellipse cx="96" cy="66" rx="30" ry="22" fill="#D9F2E6" stroke="#2A1D18" stroke-width="5"/>
+    <path d="M214 56 Q268 52 300 86" fill="none" stroke="#4C86D6" stroke-width="7"/>
+    <path d="M202 80 Q258 76 306 104" fill="none" stroke="#4C86D6" stroke-width="7"/>
+    <rect x="6" y="120" width="320" height="24" rx="12" fill="#FBE9D6" stroke="#2A1D18" stroke-width="7"/>
+    <rect x="-2" y="142" width="336" height="40" rx="20" fill="#E8622A" stroke="#2A1D18" stroke-width="7"/>
+    <text x="24" y="172" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="900" fill="#fff">PU</text>
+    <g stroke="#B8491D" stroke-width="5"><line x1="120" y1="150" x2="120" y2="174"/><line x1="176" y1="150" x2="176" y2="174"/><line x1="232" y1="150" x2="232" y2="174"/><line x1="288" y1="150" x2="288" y2="174"/></g>
+  </g>
+
+  <!-- silica gel packet -->
+  <g transform="translate(520,360)">
+    <rect x="0" y="0" width="150" height="92" rx="16" fill="#EAF2FF" stroke="#2A1D18" stroke-width="6"/>
+    <g stroke="#9DBCEF" stroke-width="3"><line x1="26" y1="14" x2="26" y2="78"/><line x1="52" y1="14" x2="52" y2="78"/><line x1="78" y1="14" x2="78" y2="78"/><line x1="104" y1="14" x2="104" y2="78"/><line x1="128" y1="14" x2="128" y2="78"/></g>
+    <text x="75" y="54" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="900" fill="#3C66B0">HÚT ẨM</text>
+  </g>
+
+  <!-- sun crossed out (avoid harsh sun) -->
+  <g transform="translate(700,250)">
+    <circle cx="48" cy="48" r="30" fill="#FDBA3B" stroke="#2A1D18" stroke-width="5"/>
+    <g stroke="#FDBA3B" stroke-width="6" stroke-linecap="round"><line x1="48" y1="4" x2="48" y2="-8"/><line x1="48" y1="92" x2="48" y2="104"/><line x1="4" y1="48" x2="-8" y2="48"/><line x1="92" y1="48" x2="104" y2="48"/><line x1="16" y1="16" x2="7" y2="7"/><line x1="80" y1="16" x2="89" y2="7"/><line x1="16" y1="80" x2="7" y2="89"/><line x1="80" y1="80" x2="89" y2="89"/></g>
+    <circle cx="48" cy="48" r="52" fill="none" stroke="#D2564C" stroke-width="7"/>
+    <line x1="12" y1="12" x2="84" y2="84" stroke="#D2564C" stroke-width="7" stroke-linecap="round"/>
+  </g>
+
+  <!-- water drop (keep dry) -->
+  <g transform="translate(470,250)">
+    <path d="M30 0 C30 0 56 34 56 54 a26 26 0 0 1 -52 0 C4 34 30 0 30 0Z" fill="#4C86D6" stroke="#2A1D18" stroke-width="5"/>
+    <path d="M18 50 a12 12 0 0 0 10 12" fill="none" stroke="#DCE9FB" stroke-width="5" stroke-linecap="round"/>
+  </g>
+</svg>
