@@ -1029,14 +1029,14 @@ function summarize(st, records, requests, regs, month, today, nowMin) {
   (requests || []).forEach(function (q) { if (q.staffId === st.id && q.kind === 'Về sớm' && q.status === 'Đã duyệt') for (var d1 = q.from; d1 && d1 <= (q.to || q.from); d1 = addDays(d1, 1)) earlyOk[d1] = 1; });
   (requests || []).forEach(function (q) { if (q.staffId === st.id && q.kind === 'Đi muộn' && q.status === 'Đã duyệt') for (var d0 = q.from; d0 && d0 <= (q.to || q.from); d0 = addDays(d0, 1)) lateOk[d0] = 1; });
   Object.keys(leaveMap(st.id, requests || [], '')).forEach(function (d2) { lateOk[d2] = 1; earlyOk[d2] = 1; });
-  var o = { st: st, byDay: {}, days: 0, shifts: 0, mins: 0, ot: 0, otWait: 0, otDays: [], liveMins: 0, lateFineM: 0, lateExM: 0, earlyFineM: 0, earlyExM: 0, workDates: {}, lateN: 0, lateM: 0, earlyN: 0, earlyM: 0, missOut: 0, pending: pending, leave: leaveMap(st.id, requests, month) };
+  var o = { st: st, byDay: {}, days: 0, shifts: 0, mins: 0, inShift: 0, ot: 0, otWait: 0, otDays: [], liveMins: 0, lateFineM: 0, lateExM: 0, earlyFineM: 0, earlyExM: 0, workDates: {}, lateN: 0, lateM: 0, earlyN: 0, earlyM: 0, missOut: 0, pending: pending, leave: leaveMap(st.id, requests, month) };
   Object.keys(by).forEach(function (d) {
     var recs = by[d].sort(function (a, b) { return a.time < b.time ? -1 : 1; });
     var sgd = segs(st, d, regs), x = dayStats(recs, sgd, d, today, nowMin);
     x.recs = recs; o.byDay[d] = x;
     if (o.leave[d]) leaveOff(x, o.leave[d]);
     if (x.first && !x.leaveOff) o.days++;
-    ['shifts', 'mins', 'lateN', 'lateM', 'earlyN', 'earlyM', 'missOut'].forEach(function (k) { o[k] += x[k]; });
+    ['shifts', 'mins', 'inShift', 'lateN', 'lateM', 'earlyN', 'earlyM', 'missOut'].forEach(function (k) { o[k] += x[k]; });
     if (x.lateM) { if (lateOk[d]) { x.lateEx = true; o.lateExM += x.lateM; } else o.lateFineM += x.lateM; }
     if (x.earlyM) { if (earlyOk[d]) { x.earlyEx = true; o.earlyExM += x.earlyM; } else o.earlyFineM += x.earlyM; }
     if (x.ot) { x.otSt = otState(st.id, d, requests); x.otWhy = otWhy(st.id, d, requests); if (x.otSt === 'ok') { o.ot += x.ot; if (!x.otWhy) o.otDays.push(d); } else o.otWait += x.ot; }
@@ -2660,7 +2660,7 @@ function payrollBook() {
   var A1 = [H1];
   rows.forEach(function (o) {
     var lv = o.st.group === 'LIVE', p = pp[o.st.id] || { n: 0, chot: 0, kn: 0 }, lf = Math.round(o.fineM * rate);
-    A1.push([o.st.id, o.st.name, o.st.role, o.st.group || '', o.st.status || 'Đang làm', o.days, o.shifts, o.leaveN, hrs(o.mins), hrs(o.mins - o.ot - o.otWait), hrs(o.mins - o.otWait), hrs(o.ot), hrs(o.otWait), hrs(o.bh), hrs(o.bhWait),
+    A1.push([o.st.id, o.st.name, o.st.role, o.st.group || '', o.st.status || 'Đang làm', o.days, o.shifts, o.leaveN, hrs(o.mins), hrs(o.inShift), hrs(o.inShift + o.ot), hrs(o.ot), hrs(o.otWait), hrs(o.bh), hrs(o.bhWait),
       lv ? hrs(o.liveMins) : '', lv ? (o.st.rate || '') : '', o.lateN, o.lateM, o.earlyN, o.earlyM, o.fineM, o.fineExM, lf, p.n, p.chot, p.kn, lf + p.chot, o.missOut, o.pending]);
   });
   var H2 = ['Ngày', 'Thứ', 'Mã NV', 'Nhân viên', 'Ca đăng ký', 'Vào đầu tiên', 'Ra cuối cùng', 'Tổng giờ chấm (giờ)', 'Giờ trong ca (giờ)', 'GIỜ TÍNH LƯƠNG (giờ)', 'Ngoài ca được tính (giờ)', 'Bê hàng (giờ)', 'Muộn (phút)', 'Về sớm (phút)', 'Phạt muộn/sớm (đ)', 'Ghi chú'];
@@ -2681,7 +2681,7 @@ function payrollBook() {
       }
       if (bh && bh.st !== 'Đã duyệt') note.push('Bê hàng ' + dur(bh.m) + ' chờ duyệt');
       A2.push([vnDate(d), WDS[dt.getDay()], o.st.id, o.st.name, sg.map(function (g) { return shName(g.id) + ' ' + g.start + '-' + g.end; }).join(', '),
-        x && x.first ? hm(x.first.time) : '', x && x.last ? hm(x.last.time) : '', x ? hrs(x.mins) : 0, x ? hrs(x.mins - x.ot) : 0, x ? hrs(x.mins - (x.otSt === 'ok' ? 0 : x.ot)) : 0, x && x.otSt === 'ok' ? hrs(x.ot) : 0,
+        x && x.first ? hm(x.first.time) : '', x && x.last ? hm(x.last.time) : '', x ? hrs(x.mins) : 0, x ? hrs(x.inShift) : 0, x ? hrs(x.inShift + (x.otSt === 'ok' ? x.ot : 0)) : 0, x && x.otSt === 'ok' ? hrs(x.ot) : 0,
         bh && bh.st === 'Đã duyệt' ? hrs(bh.m) : 0, x ? x.lateM : 0, x ? x.earlyM : 0, Math.round(fine * rate), note.join('; ')]);
     });
   });
@@ -2693,7 +2693,8 @@ function payrollBook() {
   var A0 = [['Cách đọc bảng công tháng ' + m.slice(5) + '/' + m.slice(0, 4)], [''],
     ['GIỜ TÍNH LƯƠNG = Giờ trong ca + Ngoài ca được tính. Kế toán lấy cột này nhân đơn giá giờ.'],
     ['Tổng giờ chấm = toàn bộ thời gian từ lúc chấm vào đến lúc chấm ra, đã gồm cả giờ ngoài ca. KHÔNG cộng thêm cột ngoài ca vào cột này.'],
-    ['Giờ trong ca = giờ làm đúng ca đã đăng ký, cộng phần lẻ ngoài ca dưới 30 phút (phần lẻ tính như công thường).'],
+    ['Giờ trong ca = số phút thực tế nằm trong ca đã đăng ký (đi muộn / về sớm thì bị hụt, nên có thể lẻ phút).'],
+    ['Phần lẻ ngoài ca dưới 30 phút (từ 11/11/2026) KHÔNG được tính lương.'],
     ['Ngoài ca được tính = giờ làm ngoài ca, làm tròn xuống theo bậc 30 phút, quản lý không bỏ.'],
     ['Ngoài ca quản lý bỏ = giờ ngoài ca quản lý không đồng ý trả, đã bị loại khỏi Giờ tính lương.'],
     ['Bê hàng đã duyệt = tính riêng, chưa nằm trong Giờ tính lương.'],
