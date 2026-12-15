@@ -2120,15 +2120,17 @@ function renderReq() {
    ========================================================= */
 function loadAdmin() {
   adminShell(spinner());
-  api('adminData', { admin: S.admin, month: S.amonth }).then(function (d) { S.ad = d; S.offset = REAL ? d.now.ts - Date.now() : 0; routeAdmin(); }).catch(onErr);
+  var m = S.amonth, seq = S.loadSeq = (S.loadSeq || 0) + 1;
+  api('adminData', { admin: S.admin, month: m }).then(function (d) { if (seq !== S.loadSeq || m !== S.amonth) return; d._m = m; S.ad = d; S.offset = REAL ? d.now.ts - Date.now() : 0; routeAdmin(); }).catch(onErr);
 }
 function adminSync(delay) {
   clearTimeout(S.syncT);
   S.syncT = setTimeout(function () {
     if (S.inflight) return adminSync(800);
-    api('adminData', { admin: S.admin, month: S.amonth }).then(function (d) {
-      if (S.inflight || !S.admin) return;
-      S.ad = d;
+    var m = S.amonth, seq = S.loadSeq || 0;
+    api('adminData', { admin: S.admin, month: m }).then(function (d) {
+      if (S.inflight || !S.admin || m !== S.amonth || seq !== (S.loadSeq || 0)) return;
+      d._m = m; S.ad = d;
       var ae = document.activeElement;
       if ($('#scrim') || (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) return adminSync(3000);
       var y = window.scrollY; routeAdmin(); window.scrollTo(0, y);
@@ -2703,6 +2705,7 @@ function payrollBook() {
   return { m: m, sheets: [['Hướng dẫn', A0], ['Tổng hợp tháng', A1], ['Chi tiết từng ngày', A2], ['Phiếu phạt', A3]] };
 }
 function downloadXlsx(btn) {
+  if (!S.ad || (S.ad._m && S.ad._m !== S.amonth)) { toast('Dữ liệu tháng ' + S.amonth.slice(5) + ' đang tải, đợi vài giây rồi bấm lại.', true); return loadAdmin(); }
   btn.disabled = true; var old = btn.textContent; btn.textContent = 'Đang tạo file…';
   var book = payrollBook(), name = 'Bang-cong-' + book.m + '.xlsx';
   loadXlsx().then(function (X) {
