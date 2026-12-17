@@ -1667,6 +1667,12 @@ function renderHome() {
   } else if (S.me.group !== 'LIVE' && st.ot && otS === 'cut') {
     banner = '<div class="banner info"><span><b>+' + dur(st.ot) + ' ngoài ca hôm nay không được tính</b><br><span class="small">Quản lý đã bỏ giờ ngoài ca ngày này</span></span></div>' + banner;
   }
+  // Nút khai bê hàng cố định sau khi đã chấm ra (lỡ đóng câu hỏi vẫn khai lại được)
+  if (S.me.group !== 'LIVE' && nt === 'IN' && recs.some(function (r) { return r.type === 'OUT'; })) {
+    var bq = (S.today.otReq || []).filter(function (q) { return q.staffId === S.me.id && q.kind === 'Bê hàng' && q.from === wd && q.status !== 'Từ chối'; })[0];
+    banner += bq && bq.status === 'Đã duyệt' ? '<div class="banner info"><span><b>Bê hàng hôm nay ' + dur(bhMinsOf(bq)) + ' · đã duyệt</b></span></div>'
+      : '<button class="banner' + (bq ? ' info' : '') + '" id="goBh" data-d="' + wd + '"><span><b>' + (bq ? 'Đã khai bê hàng ' + dur(bhMinsOf(bq)) + ' · chờ duyệt' : 'Hôm nay có bê hàng không?') + '</b><br><span class="small">' + (bq ? 'Bấm để sửa số giờ' : 'Hàng về phải bê vác thì bấm để khai số giờ, quản lý duyệt') + '</span></span><span class="go">' + (bq ? 'Sửa →' : 'Khai →') + '</span></button>';
+  }
   if (arr) banner = '<button class="banner info" id="goArr" data-w="' + (arr.week === mon ? 'this' : 'next') + '" data-k="' + esc(arr.staffId + arr.week + arr.at) + '"><span><b>Quản lý đã sắp xếp lại lịch tuần ' + dm(arr.week) + '</b><br><span class="small">' + esc(arr.note || 'Bấm để xem ca mới của bạn') + '</span></span><span class="go">Xem →</span></button>' + banner;
   var tl = recs.map(function (r) {
     return '<div class="li"><span class="tlic ' + (r.type === 'IN' ? 'in' : 'out') + '">' + (r.type === 'IN' ? ICON.pinIn : ICON.pinOut) + '</span><div class="main"><b>' + (r.type === 'IN' ? 'Vào ca' : 'Ra ca') + '</b>' +
@@ -1687,6 +1693,7 @@ function renderHome() {
   if ($('#goSched')) $('#goSched').onclick = function () { S.tab = 'sched'; S.sw = 'next'; routeStaff(); };
   bindOtBtns();
   if ($('#goNow')) $('#goNow').onclick = function () { S.tab = 'sched'; S.sw = 'this'; routeStaff(); };
+  if ($('#goBh')) $('#goBh').onclick = function () { askBh(this.getAttribute('data-d')); };
   if ($('#goPP')) $('#goPP').onclick = function () { S.tab = 'pp'; routeStaff(); };
   if ($('#goArr')) $('#goArr').onclick = function () { var seen = store('cc_seen') || {}; seen[this.getAttribute('data-k')] = 1; store('cc_seen', seen); S.tab = 'sched'; S.sw = this.getAttribute('data-w'); routeStaff(); };
   if (S.locAt) { drawLoc(); if (Date.now() - S.locAt > 120000) refreshLoc(false); }
@@ -1767,6 +1774,7 @@ function askBh(date) {
     var btn = this; btn.disabled = true;
     api('request', { id: S.cred.id, pin: S.cred.pin, kind: 'Bê hàng', from: date, to: date, bhMins: m, reason: $('#bhN').value.trim() }).then(function () {
       modal('');
+      setTimeout(renderHome, 0);
       if (old) old.ca = 'BH|' + m; else { (S.today.otReq = S.today.otReq || []).push({ staffId: S.me.id, kind: 'Bê hàng', from: date, to: date, status: 'Chờ duyệt', ca: 'BH|' + m }); }
       saveToday(); if (S.hist && S.hist.requests) { var hq = S.hist.requests.filter(function (q) { return q.kind === 'Bê hàng' && q.from === date && q.status === 'Chờ duyệt'; })[0]; if (hq) hq.ca = 'BH|' + m; else S.hist.requests.unshift({ staffId: S.me.id, kind: 'Bê hàng', from: date, to: date, status: 'Chờ duyệt', ca: 'BH|' + m, reason: '' }); } toast('Đã gửi ' + dur(m) + ' bê hàng, chờ quản lý duyệt.');
     }).catch(function (e) { btn.disabled = false; toast(e.error || 'Chưa gửi được, thử lại.', true); });
@@ -2029,7 +2037,7 @@ function bindOtBtns() {
 }
 
 /* ---- Đơn từ ---- */
-var KINDS = ['Nghỉ phép', 'Nghỉ không lương', 'Đổi ca', 'Đi muộn', 'Về sớm', 'Quên chấm công', 'Làm thêm giờ', 'Bê hàng'];
+var KINDS = ['Nghỉ phép', 'Nghỉ không lương', 'Đổi ca', 'Đi muộn', 'Về sớm', 'Quên chấm công', 'Làm thêm giờ']; // Bê hàng: khai bằng nút trên màn hình chính sau khi chấm ra
 function loadReq() {
   var have = S.hist && S.histKey === S.month;
   staffShell(have ? '' : spinner()); if (have) renderReq();
