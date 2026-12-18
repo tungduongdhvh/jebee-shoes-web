@@ -1675,7 +1675,9 @@ function renderHome() {
     banner = '<div class="banner info"><span><b>+' + dur(st.ot) + ' ngoài ca hôm nay không được tính</b><br><span class="small">Quản lý đã bỏ giờ ngoài ca ngày này</span></span></div>' + banner;
   }
   // Nút khai bê hàng cố định sau khi đã chấm ra (lỡ đóng câu hỏi vẫn khai lại được)
-  if (S.me.group !== 'LIVE' && nt === 'IN' && recs.some(function (r) { return r.type === 'OUT'; })) {
+  var outToday = nt === 'IN' && recs.some(function (r) { return r.type === 'OUT'; });
+  if (S.me.group !== 'LIVE' && !outToday) banner += '<button class="banner" id="goBh" data-d="' + addDays(wd, -1) + '"><span><b>Khai giờ bê hàng</b><br><span class="small">Khai bù cho ngày trước, chọn ngày trong bảng khai</span></span><span class="go">Khai →</span></button>';
+  if (S.me.group !== 'LIVE' && outToday) {
     var bq = (S.today.otReq || []).filter(function (q) { return q.staffId === S.me.id && q.kind === 'Bê hàng' && q.from === wd && q.status !== 'Từ chối'; })[0];
     banner += bq && bq.status === 'Đã duyệt' ? '<div class="banner info"><span><b>Bê hàng hôm nay ' + dur(bhMinsOf(bq)) + ' · đã duyệt</b></span></div>'
       : '<button class="banner' + (bq ? ' info' : '') + '" id="goBh" data-d="' + wd + '"><span><b>' + (bq ? 'Đã khai bê hàng ' + dur(bhMinsOf(bq)) + ' · chờ duyệt' : 'Hôm nay có bê hàng không?') + '</b><br><span class="small">' + (bq ? 'Bấm để sửa số giờ' : 'Hàng về phải bê vác thì bấm để khai số giờ, quản lý duyệt') + '</span></span><span class="go">' + (bq ? 'Sửa →' : 'Khai →') + '</span></button>';
@@ -1760,19 +1762,29 @@ function doPunch(photo, force, note) {
 }
 // Sau khi chấm ra: hỏi hôm nay có bê hàng không (tính lương riêng, quản lý duyệt)
 function askBh(date) {
-  var reqs = (S.today && S.today.otReq) || [];
-  var old = reqs.filter(function (q) { return q.staffId === S.me.id && q.kind === 'Bê hàng' && q.from === date && q.status !== 'Từ chối'; })[0];
-  if (old && old.status === 'Đã duyệt') return;
+  var today0 = vnNow(S.offset).date, minD = addDays(today0, -31);
+  if (!date || date > today0) date = today0; if (date < minD) date = minD;
+  var isToday = date === today0, dTxt = isToday ? 'hôm nay' : 'ngày ' + vnDate(date);
+  var reqs = ((S.today && S.today.otReq) || []).concat((S.hist && S.hist.requests) || []);
+  var old = reqs.filter(function (q) { return (!q.staffId || q.staffId === S.me.id) && q.kind === 'Bê hàng' && q.from === date && q.status !== 'Từ chối'; })[0];
+  var dPick = '<div class="field" style="margin-top:10px"><label class="lbl" for="bhD">Ngày bê hàng</label><input type="date" id="bhD" value="' + date + '" min="' + minD + '" max="' + today0 + '"></div>';
+  if (old && old.status === 'Đã duyệt') {
+    modal('<h3>Khai giờ bê hàng</h3>' + dPick + '<p style="margin:8px 0 0">Giờ bê hàng ' + dTxt + ' <b>' + dur(bhMinsOf(old)) + '</b> đã được duyệt. Cần sửa thì nhắn quản lý.</p><div class="acts"><button class="btn sec" id="bhNo">Đóng</button></div>');
+    $('#bhNo').onclick = function () { modal(''); };
+    $('#bhD').onchange = function () { askBh(this.value); };
+    return;
+  }
   var wk = workedOf((S.today.records || []).filter(function (r) { return r.date === date && r.review !== 'rejected'; }));
   var cur = old ? bhMinsOf(old) / 60 : '';
   var chips = [0.5, 1, 1.5, 2, 3, 4].filter(function (v) { return !wk || v * 60 <= wk; });
-  modal('<h3>Hôm nay bạn có bê hàng không?</h3><p class="muted" style="margin:0">Hàng về phải bê vác, làm nặng thì điền <b>số giờ bê hàng</b>. Giờ này được tính lương riêng sau khi quản lý duyệt.' + (wk ? ' Hôm nay bạn làm <b>' + dur(wk) + '</b>.' : '') + '</p>' +
-    (old ? '<p class="small" style="margin:8px 0 0">Bạn đã khai <b>' + dur(bhMinsOf(old)) + '</b> hôm nay (chờ duyệt). Gửi lại sẽ thay bằng số mới.</p>' : '') +
+  modal('<h3>Khai giờ bê hàng</h3><p class="muted" style="margin:0">Hàng về phải bê vác, làm nặng thì điền <b>số giờ bê hàng</b>. Giờ này được tính lương riêng sau khi quản lý duyệt. Chọn đúng ngày bê hàng (khai bù được ngày trước).' + (wk ? ' Hôm nay bạn làm <b>' + dur(wk) + '</b>.' : '') + '</p>' + dPick +
+    (old ? '<p class="small" style="margin:8px 0 0">Bạn đã khai <b>' + dur(bhMinsOf(old)) + '</b> ' + dTxt + ' (chờ duyệt). Gửi lại sẽ thay bằng số mới.</p>' : '') +
     '<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:12px">' + chips.map(function (v) { return '<button type="button" class="btn sec sm" data-bhq="' + v + '">' + String(v).replace('.', ',') + ' tiếng</button>'; }).join('') + '</div>' +
     '<div class="field" style="margin-top:10px"><label class="lbl" for="bhH">Số giờ bê hàng</label><input type="number" id="bhH" inputmode="decimal" min="0.25" max="12" step="0.25" placeholder="VD: 1,5" value="' + cur + '"></div>' +
     '<div class="field"><label class="lbl" for="bhN">Ghi chú (không bắt buộc)</label><input id="bhN" placeholder="VD: về 40 thùng hàng, bê lên kho"></div>' +
     '<div class="acts"><button class="btn sec" id="bhNo">Không bê hàng</button><button class="btn" id="bhOk">Gửi giờ bê hàng</button></div>');
   $('#bhNo').onclick = function () { modal(''); };
+  $('#bhD').onchange = function () { askBh(this.value); };
   $$('[data-bhq]').forEach(function (b) { b.onclick = function () { $('#bhH').value = b.getAttribute('data-bhq'); }; });
   $('#bhOk').onclick = function () {
     var hrs = parseFloat(String($('#bhH').value).replace(',', '.')), m = Math.round(hrs * 60);
