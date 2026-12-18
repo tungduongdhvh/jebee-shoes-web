@@ -750,13 +750,19 @@ var Demo = (function () {
         var bm = parseInt(p.bhMins, 10) || 0; if (bm < 15 || bm > 720) fail('Số giờ bê hàng phải từ 0,25 đến 12 tiếng.');
         var wk = workedOf(db().records.filter(function (r) { return r.staffId === s.id && r.date === p.from && r.review !== 'rejected'; }));
         if (wk && bm > wk) fail('Giờ bê hàng không được nhiều hơn giờ làm hôm đó (' + dur(wk) + ').');
-        var old = db().requests.filter(function (q) { return q.staffId === s.id && q.kind === 'Bê hàng' && q.from === p.from && q.status !== 'Từ chối'; })[0];
-        if (old && old.status === 'Đã duyệt') fail('Giờ bê hàng ngày này đã được duyệt. Cần sửa thì nhắn quản lý.');
-        if (old) { old.ca = 'BH|' + bm; old.reason = p.reason || old.reason; save(); return true; }
+        var list = db().requests.filter(function (q) { return q.staffId === s.id && q.kind === 'Bê hàng' && q.from === p.from && q.status !== 'Từ chối'; });
+        var old = p.bhId ? list.filter(function (q) { return q.id === p.bhId; })[0] : null;
+        if (p.bhId && !old) fail('Không tìm thấy phiếu bê hàng cần sửa.');
+        if (old && old.status === 'Đã duyệt') fail('Phiếu bê hàng này đã được duyệt. Cần sửa thì nhắn quản lý.');
+        if (!old && list.length >= 2) fail('Mỗi ngày chỉ khai tối đa 2 lần bê hàng.');
+        var others = list.reduce(function (a, q) { return a + (old && q === old ? 0 : bhMinsOf(q)); }, 0);
+        if (wk && others + bm > wk) fail('Tổng giờ bê hàng trong ngày không được nhiều hơn giờ làm hôm đó (' + dur(wk) + ').');
+        if (old) { old.ca = 'BH|' + bm; old.reason = p.reason || old.reason; save(); return { id: old.id }; }
         fix = 'BH|' + bm; p.to = p.from;
       }
-      db().requests.push({ id: 'q' + Date.now(), created: n.date + ' ' + n.time.slice(0, 5), staffId: s.id, name: s.name, kind: p.kind, from: p.from, to: fix ? p.from : (p.to || p.from), reason: p.reason || '', status: st0, ca: fix });
-      save(); return true;
+      var nid = 'q' + Date.now();
+      db().requests.push({ id: nid, created: n.date + ' ' + n.time.slice(0, 5), staffId: s.id, name: s.name, kind: p.kind, from: p.from, to: fix ? p.from : (p.to || p.from), reason: p.reason || '', status: st0, ca: fix });
+      save(); return p.kind === 'Bê hàng' ? { id: nid } : true;
     },
     otSet: function (p) {
       admin(p); var D = db(), qs = D.requests.filter(function (q) { return q.staffId === p.staffId && q.kind === 'Làm thêm giờ' && q.from === p.date; });
@@ -1057,13 +1063,15 @@ function summarize(st, records, requests, regs, month, today, nowMin) {
   o.bh = 0; o.bhWait = 0; o.bhDay = {};
   (requests || []).forEach(function (q) {
     if (q.staffId !== st.id || q.kind !== 'Bê hàng' || String(q.from).indexOf(month) !== 0 || q.status === 'Từ chối') return;
-    var m = bhMinsOf(q); o.bhDay[q.from] = { m: m, st: q.status };
-    if (q.status === 'Đã duyệt') o.bh += m; else o.bhWait += m;
+    var m = bhMinsOf(q), b = o.bhDay[q.from] = o.bhDay[q.from] || { m: 0, w: 0, n: 0, st: '' };
+    b.n++;
+    if (q.status === 'Đã duyệt') { o.bh += m; b.m += m; } else { o.bhWait += m; b.w += m; }
+    b.st = b.w ? (b.m ? 'Một phần chờ duyệt' : 'Chờ duyệt') : 'Đã duyệt';
   });
   // giờ bê hàng đã duyệt: trừ khỏi giờ tính lương của ngày đó
   Object.keys(o.bhDay).forEach(function (d) {
     var b = o.bhDay[d], x = o.byDay[d];
-    if (b.st !== 'Đã duyệt' || !x) return;
+    if (!b.m || !x) return;
     var np = payMins(x, d, b.m); o.pay += np - x.pay; x.pay = np; x.bhCut = b.m;
   });
   o.leaveN = Object.keys(o.leave).length;
@@ -1678,9 +1686,9 @@ function renderHome() {
   var outToday = nt === 'IN' && recs.some(function (r) { return r.type === 'OUT'; });
   if (S.me.group !== 'LIVE' && !outToday) banner += '<button class="banner" id="goBh" data-d="' + addDays(wd, -1) + '"><span><b>Khai giờ bê hàng</b><br><span class="small">Khai bù cho ngày trước, chọn ngày trong bảng khai</span></span><span class="go">Khai →</span></button>';
   if (S.me.group !== 'LIVE' && outToday) {
-    var bq = (S.today.otReq || []).filter(function (q) { return q.staffId === S.me.id && q.kind === 'Bê hàng' && q.from === wd && q.status !== 'Từ chối'; })[0];
-    banner += bq && bq.status === 'Đã duyệt' ? '<div class="banner info"><span><b>Bê hàng hôm nay ' + dur(bhMinsOf(bq)) + ' · đã duyệt</b></span></div>'
-      : '<button class="banner' + (bq ? ' info' : '') + '" id="goBh" data-d="' + wd + '"><span><b>' + (bq ? 'Đã khai bê hàng ' + dur(bhMinsOf(bq)) + ' · chờ duyệt' : 'Hôm nay có bê hàng không?') + '</b><br><span class="small">' + (bq ? 'Bấm để sửa số giờ' : 'Hàng về phải bê vác thì bấm để khai số giờ, quản lý duyệt') + '</span></span><span class="go">' + (bq ? 'Sửa →' : 'Khai →') + '</span></button>';
+    var bqs = (S.today.otReq || []).filter(function (q) { return q.staffId === S.me.id && q.kind === 'Bê hàng' && q.from === wd && q.status !== 'Từ chối'; });
+    var bTot = bqs.reduce(function (a, q) { return a + bhMinsOf(q); }, 0), bWait = bqs.some(function (q) { return q.status !== 'Đã duyệt'; });
+    banner += '<button class="banner' + (bqs.length ? ' info' : '') + '" id="goBh" data-d="' + wd + '"><span><b>' + (bqs.length ? 'Bê hàng hôm nay ' + dur(bTot) + ' (' + bqs.length + ' lần) · ' + (bWait ? 'chờ duyệt' : 'đã duyệt') : 'Hôm nay có bê hàng không?') + '</b><br><span class="small">' + (bqs.length >= 2 ? 'Đã đủ 2 lần trong ngày · bấm để xem / sửa phiếu chờ duyệt' : bqs.length ? 'Bê thêm lần nữa thì bấm để khai thêm (tối đa 2 lần/ngày)' : 'Hàng về phải bê vác thì bấm để khai số giờ, quản lý duyệt') + '</span></span><span class="go">' + (bqs.length >= 2 ? 'Xem →' : 'Khai →') + '</span></button>';
   }
   if (arr) banner = '<button class="banner info" id="goArr" data-w="' + (arr.week === mon ? 'this' : 'next') + '" data-k="' + esc(arr.staffId + arr.week + arr.at) + '"><span><b>Quản lý đã sắp xếp lại lịch tuần ' + dm(arr.week) + '</b><br><span class="small">' + esc(arr.note || 'Bấm để xem ca mới của bạn') + '</span></span><span class="go">Xem →</span></button>' + banner;
   var tl = recs.map(function (r) {
@@ -1761,41 +1769,54 @@ function doPunch(photo, force, note) {
   }).catch(function (e) { S.busy = false; S.pMode = null; renderHome(); toast(e.error || 'Không chấm được, thử lại.', true); });
 }
 // Sau khi chấm ra: hỏi hôm nay có bê hàng không (tính lương riêng, quản lý duyệt)
-function askBh(date) {
+function askBh(date, editId) {
   var today0 = vnNow(S.offset).date, minD = addDays(today0, -31);
   if (!date || date > today0) date = today0; if (date < minD) date = minD;
-  var isToday = date === today0, dTxt = isToday ? 'hôm nay' : 'ngày ' + vnDate(date);
-  var reqs = ((S.today && S.today.otReq) || []).concat((S.hist && S.hist.requests) || []);
-  var old = reqs.filter(function (q) { return (!q.staffId || q.staffId === S.me.id) && q.kind === 'Bê hàng' && q.from === date && q.status !== 'Từ chối'; })[0];
+  var dTxt = date === today0 ? 'hôm nay' : 'ngày ' + vnDate(date);
+  var seen = {}, list = ((S.today && S.today.otReq) || []).concat((S.hist && S.hist.requests) || []).filter(function (q) {
+    if ((q.staffId && q.staffId !== S.me.id) || q.kind !== 'Bê hàng' || q.from !== date || q.status === 'Từ chối') return false;
+    var k = q.id || ('x' + q.ca + q.status); if (seen[k]) return false; seen[k] = 1; return true;
+  });
+  var edit = editId ? list.filter(function (q) { return q.id === editId; })[0] : null;
   var dPick = '<div class="field" style="margin-top:10px"><label class="lbl" for="bhD">Ngày bê hàng</label><input type="date" id="bhD" value="' + date + '" min="' + minD + '" max="' + today0 + '"></div>';
-  if (old && old.status === 'Đã duyệt') {
-    modal('<h3>Khai giờ bê hàng</h3>' + dPick + '<p style="margin:8px 0 0">Giờ bê hàng ' + dTxt + ' <b>' + dur(bhMinsOf(old)) + '</b> đã được duyệt. Cần sửa thì nhắn quản lý.</p><div class="acts"><button class="btn sec" id="bhNo">Đóng</button></div>');
-    $('#bhNo').onclick = function () { modal(''); };
-    $('#bhD').onchange = function () { askBh(this.value); };
-    return;
-  }
+  var lst = list.length ? '<div class="small" style="margin:8px 0 0"><b>Đã khai ' + dTxt + ':</b>' + list.map(function (q, i) {
+    var ok = q.status === 'Đã duyệt';
+    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px"><span>Lần ' + (i + 1) + ': <b>' + dur(bhMinsOf(q)) + '</b> · ' + (ok ? 'đã duyệt' : 'chờ duyệt') + '</span>' + (!ok && q.id && !edit ? '<button type="button" class="btn sec sm" data-bhe="' + esc(q.id) + '">Sửa</button>' : '') + '</div>';
+  }).join('') + '</div>' : '';
+  var full = !edit && list.length >= 2;
   var wk = workedOf((S.today.records || []).filter(function (r) { return r.date === date && r.review !== 'rejected'; }));
-  var cur = old ? bhMinsOf(old) / 60 : '';
-  var chips = [0.5, 1, 1.5, 2, 3, 4].filter(function (v) { return !wk || v * 60 <= wk; });
-  modal('<h3>Khai giờ bê hàng</h3><p class="muted" style="margin:0">Hàng về phải bê vác, làm nặng thì điền <b>số giờ bê hàng</b>. Giờ này được tính lương riêng sau khi quản lý duyệt. Chọn đúng ngày bê hàng (khai bù được ngày trước).' + (wk ? ' Hôm nay bạn làm <b>' + dur(wk) + '</b>.' : '') + '</p>' + dPick +
-    (old ? '<p class="small" style="margin:8px 0 0">Bạn đã khai <b>' + dur(bhMinsOf(old)) + '</b> ' + dTxt + ' (chờ duyệt). Gửi lại sẽ thay bằng số mới.</p>' : '') +
-    '<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:12px">' + chips.map(function (v) { return '<button type="button" class="btn sec sm" data-bhq="' + v + '">' + String(v).replace('.', ',') + ' tiếng</button>'; }).join('') + '</div>' +
-    '<div class="field" style="margin-top:10px"><label class="lbl" for="bhH">Số giờ bê hàng</label><input type="number" id="bhH" inputmode="decimal" min="0.25" max="12" step="0.25" placeholder="VD: 1,5" value="' + cur + '"></div>' +
-    '<div class="field"><label class="lbl" for="bhN">Ghi chú (không bắt buộc)</label><input id="bhN" placeholder="VD: về 40 thùng hàng, bê lên kho"></div>' +
-    '<div class="acts"><button class="btn sec" id="bhNo">Không bê hàng</button><button class="btn" id="bhOk">Gửi giờ bê hàng</button></div>');
-  $('#bhNo').onclick = function () { modal(''); };
+  var others = list.reduce(function (a, q) { return a + (edit && q === edit ? 0 : bhMinsOf(q)); }, 0);
+  var left = wk ? wk - others : 0;
+  var chips = [0.5, 1, 1.5, 2, 3, 4].filter(function (v) { return !wk || v * 60 <= left; });
+  var form = full ? '<p class="small muted" style="margin:10px 0 0">Ngày này đã khai đủ 2 lần bê hàng. Khai sai thì bấm Sửa ở phiếu đang chờ duyệt.</p><div class="acts"><button class="btn sec" id="bhNo">Đóng</button></div>'
+    : (edit ? '<p class="small" style="margin:10px 0 0">Đang sửa phiếu <b>' + dur(bhMinsOf(edit)) + '</b> (chờ duyệt).</p>' : list.length ? '<p class="small" style="margin:10px 0 0">Khai thêm <b>lần 2</b> cho ' + dTxt + ':</p>' : '') +
+      '<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:12px">' + chips.map(function (v) { return '<button type="button" class="btn sec sm" data-bhq="' + v + '">' + String(v).replace('.', ',') + ' tiếng</button>'; }).join('') + '</div>' +
+      '<div class="field" style="margin-top:10px"><label class="lbl" for="bhH">Số giờ bê hàng' + (list.length && !edit ? ' lần này' : '') + '</label><input type="number" id="bhH" inputmode="decimal" min="0.25" max="12" step="0.25" placeholder="VD: 1,5" value="' + (edit ? bhMinsOf(edit) / 60 : '') + '"></div>' +
+      '<div class="field"><label class="lbl" for="bhN">Ghi chú (không bắt buộc)</label><input id="bhN" placeholder="VD: sáng về 40 thùng hàng, bê lên kho"></div>' +
+      '<div class="acts"><button class="btn sec" id="bhNo">' + (edit ? 'Huỷ' : 'Không bê hàng') + '</button><button class="btn" id="bhOk">' + (edit ? 'Lưu số giờ mới' : 'Gửi giờ bê hàng') + '</button></div>';
+  modal('<h3>Khai giờ bê hàng</h3><p class="muted" style="margin:0">Hàng về phải bê vác, làm nặng thì điền <b>số giờ bê hàng</b>. Tính lương riêng sau khi quản lý duyệt. Mỗi ngày khai tối đa <b>2 lần</b> (VD sáng 1 lần, chiều 1 lần); khai bù được ngày trước.' + (wk ? ' ' + (date === today0 ? 'Hôm nay' : 'Ngày này') + ' bạn làm <b>' + dur(wk) + '</b>.' : '') + '</p>' + dPick + lst + form);
+  $('#bhNo').onclick = function () { if (edit) askBh(date); else modal(''); };
   $('#bhD').onchange = function () { askBh(this.value); };
+  $$('[data-bhe]').forEach(function (b) { b.onclick = function () { askBh(date, b.getAttribute('data-bhe')); }; });
+  if (full) return;
   $$('[data-bhq]').forEach(function (b) { b.onclick = function () { $('#bhH').value = b.getAttribute('data-bhq'); }; });
   $('#bhOk').onclick = function () {
     var hrs = parseFloat(String($('#bhH').value).replace(',', '.')), m = Math.round(hrs * 60);
     if (!(m >= 15)) return toast('Điền số giờ bê hàng (ít nhất 0,25 tiếng), hoặc bấm Không bê hàng.', true);
-    if (wk && m > wk) return toast('Giờ bê hàng không được nhiều hơn giờ làm hôm nay (' + dur(wk) + ').', true);
+    if (wk && others + m > wk) return toast('Tổng giờ bê hàng trong ngày không được nhiều hơn giờ làm (' + dur(wk) + ').', true);
     var btn = this; btn.disabled = true;
-    api('request', { id: S.cred.id, pin: S.cred.pin, kind: 'Bê hàng', from: date, to: date, bhMins: m, reason: $('#bhN').value.trim() }).then(function () {
+    var p = { id: S.cred.id, pin: S.cred.pin, kind: 'Bê hàng', from: date, to: date, bhMins: m, reason: $('#bhN').value.trim() };
+    if (edit) p.bhId = edit.id;
+    api('request', p).then(function (r) {
       modal('');
-      setTimeout(renderHome, 0);
-      if (old) old.ca = 'BH|' + m; else { (S.today.otReq = S.today.otReq || []).push({ staffId: S.me.id, kind: 'Bê hàng', from: date, to: date, status: 'Chờ duyệt', ca: 'BH|' + m }); }
-      saveToday(); if (S.hist && S.hist.requests) { var hq = S.hist.requests.filter(function (q) { return q.kind === 'Bê hàng' && q.from === date && q.status === 'Chờ duyệt'; })[0]; if (hq) hq.ca = 'BH|' + m; else S.hist.requests.unshift({ staffId: S.me.id, kind: 'Bê hàng', from: date, to: date, status: 'Chờ duyệt', ca: 'BH|' + m, reason: '' }); } toast('Đã gửi ' + dur(m) + ' bê hàng, chờ quản lý duyệt.');
+      var nid = (r && r.id) || (edit && edit.id) || '';
+      [S.today && (S.today.otReq = S.today.otReq || []), S.hist && S.hist.requests].forEach(function (arr) {
+        if (!arr) return;
+        var hit = edit ? arr.filter(function (q) { return q.id === edit.id; })[0] : null;
+        if (hit) hit.ca = 'BH|' + m; else if (!edit) arr.push({ id: nid, staffId: S.me.id, kind: 'Bê hàng', from: date, to: date, status: 'Chờ duyệt', ca: 'BH|' + m, reason: p.reason });
+      });
+      saveToday(); setTimeout(renderHome, 0);
+      toast((edit ? 'Đã sửa thành ' : 'Đã gửi ') + dur(m) + ' bê hàng, chờ quản lý duyệt.');
     }).catch(function (e) { btn.disabled = false; toast(e.error || 'Chưa gửi được, thử lại.', true); });
   };
 }
@@ -2028,7 +2049,8 @@ function renderHist() {
   S.hist.records.forEach(function (r) { if (r.review === 'pending') pend[r.date] = 1; });
   var rows = days.map(function (d) {
     var x = sm.byDay[d], lv = sm.leave[d], b = dayBadges(x, lv, pend[d]), bhd = sm.bhDay && sm.bhDay[d];
-    if (bhd) b += '<span class="pill ' + (bhd.st === 'Đã duyệt' ? 'p-good' : 'p-warn') + '">Bê hàng ' + dur(bhd.m) + ' · ' + esc(bhd.st) + '</span>';
+    if (bhd && bhd.m) b += '<span class="pill p-good">Bê hàng ' + dur(bhd.m) + ' · đã duyệt</span>';
+    if (bhd && bhd.w) b += '<span class="pill p-warn">Bê hàng ' + dur(bhd.w) + ' · chờ duyệt</span>';
     var none = !x && !lv && !pend[d];
     return '<div class="li' + (none ? ' dim' : '') + '"><div class="dayd"><b>' + d.slice(8) + '</b><span>' + WDS[dow(d)] + '</span></div><div class="main">' +
       (x ? '<div class="times">' + esc(chain(x.recs)) + '</div><div class="small muted">' + (x.leaveOff ? 'Không tính công · ' + esc(x.leaveOff) + ' đã duyệt' : x.shifts + ' ca · ' + dur(x.mins)) + '</div>' : none ? '<span class="muted small">Không chấm công</span>' : '') +
@@ -2718,10 +2740,11 @@ function payrollBook() {
         if (x.ot && x.otSt !== 'ok') note.push('Quản lý bỏ ' + dur(x.ot) + ' ngoài ca');
         if (x.otWhy) note.push('Lý do ngoài ca: ' + x.otWhy);
       }
-      if (bh && bh.st !== 'Đã duyệt') note.push('Bê hàng ' + dur(bh.m) + ' chờ duyệt');
+      if (bh && bh.w) note.push('Bê hàng ' + dur(bh.w) + ' chờ duyệt');
+      if (bh && bh.n > 1) note.push('Bê hàng ' + bh.n + ' lần trong ngày');
       A2.push([vnDate(d), WDS[dt.getDay()], o.st.id, o.st.name, sg.map(function (g) { return shName(g.id) + ' ' + g.start + '-' + g.end; }).join(', '),
         x && x.first ? hm(x.first.time) : '', x && x.last ? hm(x.last.time) : '', x ? hrs(x.mins) : 0, x ? hrs(x.inShift) : 0, x ? hrs(x.pay || 0) : 0, x && x.otSt === 'ok' ? hrs(x.ot) : 0,
-        bh && bh.st === 'Đã duyệt' ? hrs(bh.m) : 0, x ? x.lateM : 0, x ? x.earlyM : 0, Math.round(fine * rate), note.join('; ')]);
+        bh ? hrs(bh.m) : 0, x ? x.lateM : 0, x ? x.earlyM : 0, Math.round(fine * rate), note.join('; ')]);
     });
   });
   var H3 = ['Ngày lập', 'Người bị phạt', 'Người lập', 'Lý do', 'Mã đơn', 'Chi tiết', 'Số tiền (đ)', 'Trạng thái'];
