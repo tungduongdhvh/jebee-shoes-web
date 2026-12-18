@@ -442,11 +442,12 @@ function leaveOff(x, kind) {
   return x;
 }
 // Giờ tính lương 1 ngày: từ 11/11 = tổng thời gian vào→ra (trong + ngoài ca, trừ ngoài ca quản lý bỏ) làm tròn XUỐNG bội 30 phút; muộn/sớm đã phạt tiền riêng
-function payMins(x, date) {
+// bh = phút bê hàng đã duyệt ngày đó: trừ ra khỏi giờ làm để không trả 2 lần (bê hàng tính lương riêng)
+function payMins(x, date, bh) {
   if (!x || x.leaveOff) return 0;
   var okOt = !x.otSt || x.otSt === 'ok';
-  if (date >= OT_FROM) return Math.floor((x.inShift + (okOt ? x.otRaw : 0)) / OT_STEP) * OT_STEP;
-  return x.inShift + (okOt ? x.ot : 0);
+  if (date >= OT_FROM) return Math.max(0, Math.floor((x.inShift + (okOt ? x.otRaw : 0) - (bh || 0)) / OT_STEP) * OT_STEP);
+  return Math.max(0, x.inShift + (okOt ? x.ot : 0) - (bh || 0));
 }
 function dayStats(recs, segs, date, today, nowMin) {
   var o = { mins: 0, inShift: 0, ot: 0, otRaw: 0, pay: 0, lateN: 0, lateM: 0, earlyN: 0, earlyM: 0, missOut: 0, shifts: 0, open: false, iv: [], first: null, last: null, n: recs.length };
@@ -1058,6 +1059,12 @@ function summarize(st, records, requests, regs, month, today, nowMin) {
     if (q.staffId !== st.id || q.kind !== 'Bê hàng' || String(q.from).indexOf(month) !== 0 || q.status === 'Từ chối') return;
     var m = bhMinsOf(q); o.bhDay[q.from] = { m: m, st: q.status };
     if (q.status === 'Đã duyệt') o.bh += m; else o.bhWait += m;
+  });
+  // giờ bê hàng đã duyệt: trừ khỏi giờ tính lương của ngày đó
+  Object.keys(o.bhDay).forEach(function (d) {
+    var b = o.bhDay[d], x = o.byDay[d];
+    if (b.st !== 'Đã duyệt' || !x) return;
+    var np = payMins(x, d, b.m); o.pay += np - x.pay; x.pay = np; x.bhCut = b.m;
   });
   o.leaveN = Object.keys(o.leave).length;
   return o;
@@ -2695,6 +2702,7 @@ function payrollBook() {
         if (x.lateM) { if (x.lateEx) note.push('Có đơn đi muộn, không phạt'); else fine += x.lateM; }
         if (x.earlyM) { if (x.earlyEx) note.push('Có đơn về sớm, không phạt'); else fine += x.earlyM; }
         if (x.missOut) note.push('Quên chấm ra');
+        if (x.bhCut) note.push('Đã trừ ' + dur(x.bhCut) + ' bê hàng khỏi giờ tính lương');
         if (x.ot && x.otSt !== 'ok') note.push('Quản lý bỏ ' + dur(x.ot) + ' ngoài ca');
         if (x.otWhy) note.push('Lý do ngoài ca: ' + x.otWhy);
       }
@@ -2718,7 +2726,7 @@ function payrollBook() {
     ['Ngoài ca được tính = giờ làm ngoài ca, làm tròn xuống theo bậc 30 phút, quản lý không bỏ.'],
     ['Ngoài ca quản lý bỏ = giờ ngoài ca quản lý không đồng ý trả, đã bị loại khỏi Giờ tính lương.'],
     ['Cột Giờ trong ca / Ngoài ca được tính chỉ để tham khảo, cộng 2 cột có thể lệch Giờ tính lương do làm tròn tổng.'],
-    ['Bê hàng đã duyệt = tính riêng, chưa nằm trong Giờ tính lương.'],
+    ['Bê hàng đã duyệt = tính lương riêng theo đơn giá bê hàng. Số giờ này ĐÃ ĐƯỢC TRỪ khỏi Giờ tính lương của ngày đó (rồi mới làm tròn 30 phút), nên không bị trả 2 lần.'],
     ['Nhân viên nhóm LIVE: tính theo cột Giờ live trong ca x Đơn giá giờ live.'],
     ['Tổng tiền phạt = phạt đi muộn/về sớm (không tính ngày có đơn được duyệt) + phiếu phạt đã chốt.']];
   return { m: m, sheets: [['Hướng dẫn', A0], ['Tổng hợp tháng', A1], ['Chi tiết từng ngày', A2], ['Phiếu phạt', A3]] };
