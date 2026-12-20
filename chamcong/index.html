@@ -865,6 +865,17 @@ var Demo = (function () {
     changePin: function (p) { var s = auth(p), np = String(p.newPin || ''); if (!/^\d{4}$/.test(np)) fail('Mã PIN mới phải gồm đúng 4 chữ số.'); s.pin = np; save(); return true; },
     changeAdminPin: function (p) { admin(p); var np = String(p.newPin || ''); if (!/^\d{4}$/.test(np)) fail('Mã PIN mới phải gồm đúng 4 chữ số.'); db().adminPin = np; save(); return true; },
     resetPin: function (p) { admin(p); db().staff.forEach(function (s) { if (s.id === p.staffId) s.pin = '1234'; }); save(); return true; },
+    staffAdd: function (p) {
+      admin(p); var D = db(), name = String(p.name || '').trim().replace(/\s+/g, ' '), role = String(p.role || '').trim();
+      if (name.length < 2) fail('Điền tên nhân viên (2 đến 40 ký tự).');
+      if (!role) fail('Điền vị trí làm việc.');
+      var dup = D.staff.filter(function (x) { return x.name.toLowerCase() === name.toLowerCase(); })[0];
+      if (dup) fail(dup.status !== 'Nghỉ việc' ? 'Đã có nhân viên tên ' + name + '. Thêm họ hoặc tên đệm để phân biệt.' : name + ' có trong danh sách đã nghỉ. Bấm Nhận lại ở mục đó, hoặc thêm họ để phân biệt người mới.');
+      var id = 'NV' + pad2(D.staff.length + 1);
+      D.staff.push({ id: id, name: name, role: role, shop: D.staff[0].shop, shift: '', status: 'Đang làm', pin: '1234', group: p.group === 'LIVE' ? 'LIVE' : '' });
+      save(); return { id: id, name: name };
+    },
+    staffStatus: function (p) { admin(p); db().staff.forEach(function (x) { if (x.id === p.staffId) x.status = p.active ? 'Đang làm' : 'Nghỉ việc'; }); save(); return true; },
     adminData: function (p) {
       admin(p); var m = String(p.month || ''), n = vnNow();
       return { staff: db().staff.map(function (s) { var o = pub(s); o.rate = s.group === 'LIVE' ? (db().liveRate || 30000) : 0; return o; }), liveRate: db().liveRate || 30000, approvals: db().appr || [], pp: (db().pp || []).map(ppPub).reverse(), records: db().records.filter(function (r) { return r.date.indexOf(m) === 0 || r.date === n.date; }), requests: db().requests.slice().reverse(), regs: db().regs.slice(), now: n, sheetUrl: '' };
@@ -2210,7 +2221,7 @@ function adminShell(inner) {
   var tabs = [['today', 'Chấm công', ICON.home], ['sched', 'Lịch ca', ICON.week], ['month', 'Bảng công', ICON.table], ['review', 'Duyệt', ICON.check], ['pp', 'Phiếu phạt', ICON.fine], ['setup', 'Cài đặt', ICON.gear]];
   var pc = pendingCount(), ppc = ppPendingCount();
   $('#root').innerHTML =
-    '<header class="top wide"><div class="in"><span class="av" style="background:var(--ink);color:var(--bg)">QL</span><div class="who"><b>Quản lý · ' + esc(S.boot.company) + '</b><span class="muted small">' + S.boot.staff.length + ' nhân sự đang làm</span></div><button class="ghost" id="logout">Thoát</button></div></header>' +
+    '<header class="top wide"><div class="in"><span class="av" style="background:var(--ink);color:var(--bg)">QL</span><div class="who"><b>Quản lý · ' + esc(S.boot.company) + '</b><span class="muted small">' + (S.ad ? activeStaff() : S.boot.staff).length + ' nhân sự đang làm</span></div><button class="ghost" id="logout">Thoát</button></div></header>' +
     '<main class="wrap wide" id="main">' + inner + '</main>' +
     '<nav class="tabs wide"><div class="in">' + tabs.map(function (t) { return '<button data-t="' + t[0] + '" aria-current="' + (S.atab === t[0]) + '">' + t[2] + t[1] + (t[0] === 'review' && pc ? '<span class="dot">' + pc + '</span>' : '') + (t[0] === 'pp' && ppc ? '<span class="dot">' + ppc + '</span>' : '') + '</button>'; }).join('') + '</div></nav>';
   $('#logout').onclick = logout;
@@ -2221,6 +2232,10 @@ function routeAdmin() {
   ({ today: renderAAttend, sched: renderASched, month: renderAMonth, review: renderAReview, pp: renderAPP, setup: renderASetup })[S.atab]();
 }
 function activeStaff() { return S.ad.staff.filter(function (s) { return s.status !== 'Nghỉ việc'; }); }
+// Xem lại ngày / tuần cũ: kèm cả người đã nghỉ việc nếu lúc đó họ có chấm công
+function staffIn(records, from, to) {
+  return S.ad.staff.filter(function (s) { return s.status !== 'Nghỉ việc' || records.some(function (r) { return r.staffId === s.id && r.date >= from && r.date <= to; }); });
+}
 
 /* Ảnh selfie: tải theo lô từ máy chủ, hiện thu nhỏ, bấm để phóng to */
 var PH = {};
@@ -2279,7 +2294,7 @@ function dayBlock(date, records, regs) {
   // Ngày chưa ai chấm công (trước khi dùng app, ngày shop nghỉ) thì không tính là vắng
   var noData = past && !records.some(function (r) { return r.date === date; });
   cnt.noData = noData;
-  var rows = activeStaff().map(function (st) {
+  var rows = staffIn(records, date, date).map(function (st) {
     var all = records.filter(function (r) { return r.staffId === st.id && r.date === date; }).sort(function (a, b) { return a.time < b.time ? -1 : 1; });
     var recs = all.filter(function (r) { return r.review !== 'rejected'; });
     var sg = segs(st, date, regs), ds = dayStats(recs, sg, date, today, cur);
@@ -2477,11 +2492,12 @@ function aActTable(d, mon) {
   var recs = d.records.filter(function (r) { return r.review !== 'rejected'; });
   var noData = {}, D = {};
   dates.forEach(function (dt) { noData[dt] = dt < today && !recs.some(function (r) { return r.date === dt; }); D[dt] = { present: 0, late: 0, absent: 0 }; });
-  var staff = activeStaff().slice().sort(function (x, y) { return (x.group || '') < (y.group || '') ? -1 : (x.group || '') > (y.group || '') ? 1 : 0; });
+  var staff = staffIn(recs, dates[0], dates[dates.length - 1]).slice().sort(function (x, y) { return (x.group || '') < (y.group || '') ? -1 : (x.group || '') > (y.group || '') ? 1 : 0; });
   var body = staff.map(function (st) {
     var lv = leaveMap(st.id, S.ad.requests, null), T = { shifts: 0, plan: 0, mins: 0, ot: 0, otWait: 0, late: 0, absent: 0, miss: 0 };
     var cells = dates.map(function (dt) {
-      var sg = dt > today ? [] : segs(st, dt, d.regs);
+      var gone = st.status === 'Nghỉ việc' && !recs.some(function (r) { return r.staffId === st.id && r.date === dt; }); // đã nghỉ việc: ca đăng ký còn sót không tính vắng
+      var sg = dt > today || gone ? [] : segs(st, dt, d.regs);
       var rs = recs.filter(function (r) { return r.staffId === st.id && r.date === dt; }).sort(function (a, b) { return a.time < b.time ? -1 : 1; });
       var plan = sg.length ? sg.map(function (g) { return g.id === 'LH' ? g.start + '–' + g.end : g.name; }).join(', ') : '';
       var out = '<div class="small muted">' + (plan ? esc(plan) : (dt > today ? '' : 'Không ca')) + '</div>';
@@ -2645,7 +2661,7 @@ var COLS = ['Nhân viên', 'Vị trí', 'Ngày làm', 'Số ca', 'Nghỉ phép',
 function monthRows() {
   var n = vnNow(S.offset), today = S.ad.now.date;
   return S.ad.staff.map(function (st) { return summarize(st, S.ad.records, S.ad.requests, S.ad.regs, S.amonth, today, toMin(n.time)); })
-    .filter(function (o) { return o.st.status !== 'Nghỉ việc' || o.days; });
+    .filter(function (o) { return o.st.status !== 'Nghỉ việc' || o.days || o.leaveN || o.pending || (S.ad.pp || []).some(function (t) { return t.staffId === o.st.id && String(t.created).slice(0, 7) === S.amonth; }); });
 }
 function renderAMonth() {
   var allRows = monthRows(), rs = allRows.filter(function (o) { return o.st.group !== 'LIVE'; }), lv = allRows.filter(function (o) { return o.st.group === 'LIVE'; }), K = ['days', 'shifts', 'leaveN', 'mins', 'ot', 'otWait', 'bh', 'bhWait', 'lateN', 'lateM', 'earlyN', 'earlyM', 'missOut', 'pending'], T = {};
@@ -2936,6 +2952,71 @@ function rvEdit(q) {
   };
 }
 
+/* Thêm / cho nghỉ / nhận lại nhân viên ngay trên tài khoản quản lý */
+function staffCard() {
+  var off = S.ad.staff.filter(function (s) { return s.status === 'Nghỉ việc' && s.name !== 'Nhân viên mẫu'; }), on = activeStaff();
+  function row(s, btns) {
+    return '<div class="li" style="flex-wrap:wrap"><div class="main" style="min-width:140px"><b>' + esc(s.name) + '</b><div class="small muted">' + esc(s.id) + ' · ' + esc(s.role) + (s.group === 'LIVE' ? ' · nhóm LIVE' : '') + '</div></div><div class="row" style="gap:6px">' + btns + '</div></div>';
+  }
+  return '<div class="card"><div class="lbl">Nhân viên đang làm (' + on.length + ')</div>' +
+    '<p style="margin:6px 0 10px">Cho nghỉ thì bạn ấy mất khỏi danh sách và không đăng nhập được nữa. Ngày công cũ vẫn giữ, kế toán vẫn xuất Excel tính lương bình thường.</p>' +
+    '<div class="acts"><button class="btn sm" id="stAdd">+ Thêm nhân viên</button></div>' +
+    '<div class="list" style="margin-top:12px">' + on.map(function (s) {
+      return row(s, '<button class="btn sec sm" data-rp="' + esc(s.id) + '" data-name="' + esc(s.name) + '">Đặt lại PIN</button><button class="btn sec sm" data-stoff="' + esc(s.id) + '">Cho nghỉ</button>');
+    }).join('') + '</div>' +
+    (off.length ? '<div class="lbl" style="margin-top:16px">Đã nghỉ việc (' + off.length + ')</div><div class="list" style="margin-top:8px">' + off.map(function (s) {
+      return row(s, '<button class="btn sec sm" data-ston="' + esc(s.id) + '">Nhận lại</button>');
+    }).join('') + '</div>' : '') + '</div>';
+}
+function bindStaffCard() {
+  function byId(id) { return S.ad.staff.filter(function (x) { return x.id === id; })[0]; }
+  function done(msg) {
+    modal(''); toast(msg);
+    api('boot').then(function (b) { S.boot = b; if (REAL) store('cc_boot', b); }).catch(function () { });
+    loadAdmin();
+  }
+  $('#stAdd').onclick = staffAddForm.bind(null, done);
+  $$('[data-stoff]').forEach(function (b) {
+    b.onclick = function () {
+      var s = byId(b.getAttribute('data-stoff')), last = S.ad.records.filter(function (r) { return r.staffId === s.id && r.date === S.ad.now.date && r.review !== 'rejected'; }).sort(function (x, y) { return x.time < y.time ? -1 : 1; }).pop();
+      modal('<h3>Cho ' + esc(s.name) + ' nghỉ việc?</h3><p class="muted" style="margin:0">Bạn ấy mất khỏi danh sách và không chấm công được nữa. Ngày công, đơn từ, phiếu phạt cũ <b>vẫn giữ nguyên</b> để kế toán tính lương. Lỡ tay thì bấm <b>Nhận lại</b>.</p>' +
+        (last && last.type === 'IN' ? '<p class="hl-bad" style="margin:10px 0 0">' + esc(s.name) + ' đang trong ca, chưa chấm ra. Nên để bạn ấy chấm ra trước, không thì giờ làm hôm nay bị thiếu.</p>' : '') +
+        '<div class="acts"><button class="btn sec" id="stNo">Huỷ</button><button class="btn" id="stOk">Cho nghỉ</button></div>');
+      $('#stNo').onclick = function () { modal(''); };
+      $('#stOk').onclick = function () {
+        var k = this; k.disabled = true;
+        api('staffStatus', { admin: S.admin, staffId: s.id, active: false }).then(function () { done('Đã cho ' + s.name + ' nghỉ việc'); }).catch(function (e) { k.disabled = false; toast(e.error || 'Chưa lưu được, thử lại.', true); });
+      };
+    };
+  });
+  $$('[data-ston]').forEach(function (b) {
+    b.onclick = function () {
+      var s = byId(b.getAttribute('data-ston')); b.disabled = true;
+      api('staffStatus', { admin: S.admin, staffId: s.id, active: true }).then(function () { done('Đã nhận lại ' + s.name + ', dùng mã PIN cũ'); }).catch(function (e) { b.disabled = false; toast(e.error || 'Chưa lưu được, thử lại.', true); });
+    };
+  });
+}
+function staffAddForm(done) {
+  var roles = {}; S.ad.staff.forEach(function (s) { if (s.role) roles[s.role] = 1; });
+  var shops = S.boot.shops || [];
+  modal('<h3>Thêm nhân viên</h3>' +
+    '<div class="field"><label class="lbl" for="stName">Họ tên</label><input id="stName" maxlength="40" autocomplete="off" placeholder="VD: Nguyễn Thu Trang"></div>' +
+    '<div class="field" style="margin-top:10px"><label class="lbl" for="stRole">Vị trí</label><input id="stRole" maxlength="60" list="stRoles" autocomplete="off" placeholder="VD: Kho · Part-time"><datalist id="stRoles">' + Object.keys(roles).map(function (r) { return '<option value="' + esc(r) + '">'; }).join('') + '</datalist></div>' +
+    '<div class="field" style="margin-top:10px"><label class="lbl" for="stGroup">Nhóm ca</label><select id="stGroup"><option value="">Ca chung (kho, vận hành, trực page…)</option><option value="LIVE">Livestream (ca live, lương giờ live)</option></select></div>' +
+    (shops.length > 1 ? '<div class="field" style="margin-top:10px"><label class="lbl" for="stShop">Cửa hàng</label><select id="stShop">' + shops.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('') + '</select></div>' : '') +
+    '<p class="small muted" style="margin:10px 0 0">PIN ban đầu là <b class="mono">1234</b>, lần đầu đăng nhập app bắt đổi PIN mới.</p>' +
+    '<div class="acts"><button class="btn sec" id="stNo">Huỷ</button><button class="btn" id="stOk">Thêm nhân viên</button></div>');
+  $('#stNo').onclick = function () { modal(''); };
+  $('#stOk').onclick = function () {
+    var name = $('#stName').value.trim(), role = $('#stRole').value.trim(), k = this;
+    if (name.length < 2) return toast('Điền họ tên nhân viên.', true);
+    if (!role) return toast('Điền vị trí làm việc.', true);
+    k.disabled = true;
+    api('staffAdd', { admin: S.admin, name: name, role: role, group: $('#stGroup').value, shop: $('#stShop') ? $('#stShop').value : '' })
+      .then(function (r) { done('Đã thêm ' + r.name + ' (' + r.id + '), PIN 1234'); })
+      .catch(function (e) { k.disabled = false; toast(e.error || 'Chưa thêm được, thử lại.', true); });
+  };
+}
 function renderASetup() {
   var shops = S.boot.shops.map(function (s) { return '<li><b>' + esc(s.name) + '</b> · <span class="mono small">' + s.lat + ', ' + s.lng + '</span> · bán kính ' + s.radius + ' m</li>'; }).join('');
   var shifts = S.boot.shifts.map(function (s) { return '<li><b>' + esc(s.name) + '</b> · <span class="mono">' + esc(s.start) + '–' + esc(s.end) + '</span> · cho phép muộn ' + s.grace + ' phút' + (s.group ? ' · chỉ nhóm ' + esc(s.group) : '') + '</li>'; }).join('') +
@@ -2943,11 +3024,11 @@ function renderASetup() {
   $('#main').innerHTML =
     '<div class="prose stack" style="padding-top:8px">' +
     '<h2 style="font-size:20px">Cài đặt</h2>' +
-    (REAL && S.ad.sheetUrl ? '<p>Nhân viên, PIN, ca làm và toạ độ cửa hàng sửa trực tiếp trong <a href="' + esc(S.ad.sheetUrl) + '" target="_blank" rel="noopener">Google Sheet dữ liệu</a>. Sửa xong, nhân viên tải lại trang là nhận.</p>'
+    (REAL && S.ad.sheetUrl ? '<p>Thêm hoặc cho nghỉ nhân viên làm ngay ở mục Nhân viên bên dưới. Ca làm và toạ độ cửa hàng sửa trực tiếp trong <a href="' + esc(S.ad.sheetUrl) + '" target="_blank" rel="noopener">Google Sheet dữ liệu</a>. Sửa xong, nhân viên tải lại trang là nhận.</p>'
       : '<p>Đây là bản dùng thử, dữ liệu mẫu chỉ nằm trên máy này. Khi nối Google Sheet, sếp sửa nhân viên, PIN, ca và toạ độ ngay trên Sheet.</p>') +
-    '<div class="card"><div class="lbl">Mã PIN</div><p style="margin:6px 0 10px">Mỗi người tự đổi PIN của mình bằng nút <b>Đổi PIN</b> trên đầu màn hình. Ai quên PIN thì quản lý đặt lại ở đây.</p>' +
+    '<div class="card"><div class="lbl">Mã PIN</div><p style="margin:6px 0 10px">Mỗi người tự đổi PIN của mình bằng nút <b>Đổi PIN</b> trên đầu màn hình. Ai quên PIN thì quản lý đặt lại ở mục Nhân viên bên dưới.</p>' +
     '<div class="acts"><button class="btn sm" id="admPin">Đổi PIN quản lý</button></div>' +
-    '<div class="list" style="margin-top:12px">' + activeStaff().map(function (s) { return '<div class="li"><div class="main"><b>' + esc(s.name) + '</b><div class="small muted">' + esc(s.role) + '</div></div><button class="btn sec sm" data-rp="' + esc(s.id) + '" data-name="' + esc(s.name) + '">Đặt lại PIN</button></div>'; }).join('') + '</div></div>' +
+    '</div>' + staffCard() +
     '<div class="card"><div class="lbl">Điểm chấm công</div><ul>' + shops + '</ul></div>' +
     '<div class="card"><div class="lbl">Ca làm</div><ul>' + shifts + '</ul></div>' +
     '<div class="card"><div class="lbl">Luật đăng ký ca</div><ul>' +
@@ -2965,6 +3046,7 @@ function renderASetup() {
     '<div class="card"><div class="lbl">Cài lên iPhone như app</div><ol><li>Mở link bằng Safari.</li><li>Bấm nút Chia sẻ (ô vuông mũi tên lên).</li><li>Chọn <b>Thêm vào MH chính</b> và đặt tên “Chấm Công Jebee”.</li><li>Lần đầu chấm, bấm <b>Cho phép</b> khi máy hỏi vị trí và camera.</li></ol></div>' +
     (REAL ? '' : '<div class="acts"><button class="btn sec" id="resetDemo">Tạo lại dữ liệu mẫu</button></div>') +
     '</div>';
+  bindStaffCard();
   if (!REAL) $('#resetDemo').onclick = function () { api('reset').then(function () { toast('Đã tạo lại dữ liệu mẫu'); loadAdmin(); }); };
 }
 
