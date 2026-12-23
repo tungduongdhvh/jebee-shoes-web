@@ -1180,7 +1180,7 @@ document.documentElement.classList.add('js');
   function fmtSold(n){ n=+n||0; return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.'); }
   // ===== Phân loại NGOÀI chiều cao (bộ lọc 🆕 Hàng mới về / 🔥 Bán chạy) =====
   // NEWIN: mẫu "Hàng mới về" — thêm/bớt mã tại đây (ghi mã JB in hoa).
-  var NEWIN={ JB528:1 };
+  var NEWIN={ JB528:1, JB708:1, JB622:1, JB367:1, JB619:1, JB5502:1 };
   // HOT_MIN: mẫu có lượt bán TikTok (SOLD[ma].b) >= mốc này → "Bán chạy" (tự cập nhật theo SOLD).
   var HOT_MIN=1000;
   function isNew(ma){ return !!NEWIN[(ma||'').toUpperCase()]; }
