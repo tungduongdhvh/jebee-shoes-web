@@ -828,7 +828,8 @@ document.documentElement.classList.add('js');
     JB569:[670000,1063000], JB1317:[624000,990000], JB2632:[678000,1076000], JB20:[670000,993000],
     JB5359:[750000,1300000], JB393:[632000,1016000], JB707:[726000,1081000], JB139:[670000,1148000],
     JB111A:[899000,1447000], JB18:[518000,833000], JB08LOT:[200000,345000], JB02:[170000,275000], JB553:[734000,1165000],
-    JB708:[669000,1062000], JB619:[818000,1298000], JB622:[724000,1149000], JB367:[669000,1062000], JB5502:[716000,1137000]
+    JB708:[669000,1062000], JB619:[818000,1298000], JB622:[724000,1149000], JB367:[669000,1062000], JB5502:[716000,1137000],
+    JB528:[692000,1098000]
   };
   // Tên mẫu TĨNH (mở modal tức thì khi vào link ?sp= trước khi POS tải xong; tên thật POS sẽ ghi đè)
   var PNAME={
@@ -860,7 +861,8 @@ document.documentElement.classList.add('js');
     JB619:"Giày sneaker chunky nữ độn đế tăng chiều cao 10cm phong cách Hàn Quốc",
     JB622:"Giày sneaker nữ kẻ sọc độn đế tăng chiều cao 11cm năng động",
     JB367:"Giày sneaker cổ cao nữ độn đế tăng chiều cao 7cm cá tính",
-    JB5502:"Giày sneaker chunky nữ độn đế tăng chiều cao 10cm êm chân"
+    JB5502:"Giày sneaker chunky nữ độn đế tăng chiều cao 10cm êm chân",
+    JB528:"Giày sneaker nữ độn đế tăng chiều cao 9cm, da mềm cao cấp, đế PU siêu nhẹ"
   };
   // ===== CHIỀU CAO ĐỘN (cm) — ghi đè cho mẫu mà TÊN không có "cm", để bộ lọc chiều cao bắt đúng.
   // Mẫu nào tên đã có "...Xcm..." thì KHÔNG cần thêm vào đây (tự parse). Thêm mã + số cm khi có mẫu mới thiếu cm.
@@ -895,7 +897,8 @@ document.documentElement.classList.add('js');
     JB08LOT:["1kkU09LrPpRGS1Qmh5n8oQbBWCTEqQVQa","16fihUzh9hs_k7hdWmYfGEx0ggh-kUxnO","1i-ay1dbVWTwT_zeNwruWx9nJme80Fakb","1vR78UAvBkvOqPV-xY8BOneBsT-Ws0zHI","15CGpoPNU7XOXTWWEwmvIHDAPSJ48GShc","1TsiJ__BWlr16Tl3tnwEAF1TJoXVtVkIU","1zzqJaumPYzjggOWyoKjN0eXrx8KxTlHv"],
     JB139:["1eLDigyIDKC6CLsl0Nyqz2x1YYGcdpa92","1bkyKkhVW5C1Zg-AWWZ6Z-tNLWzKfLvu9","1c9RiyoGDoa3xvI4RovQT0tEzKaQ-sS-L","1sK8hMaUZZzb3ofIt1XW8cOhXwrj7mSIz","1JBThouUB7EQ8AK7sDO4qR0VK_fEOKRkG","1EJ3Fwr8xpDGo6x6FyOtLyOAtAT1R4TPQ"],
     JB17:["1G0tDqYIv2JEqxHtwRh2DltO6HVMxBWaI","1vGRm2uIevZy9F9z1j49xuTy_O3pBTOGO","1CY1e6jR59p8qHt0be0_ysKH_OorshL3C","1lUV7J6rDUBDgTkv_bzAEpGLA0GV7GafS","1gRjKZhBz76C3znc4CQh4xJmecumODJhm","1tsUmFHv1mR_4bFS4TzUAPoPL3hcyV2E0","1wdh6Tyvx7hP80ha7UQryyMTpnVZ7BQUJ"],
-    JB1317:["1Hdun1A4gOTphTjibbsPu6h_UWs_8wrUQ","17SsPX99u3ZfgaamXx00e5JCisNnMVMh9","1Yalef9IUPjeDLjz2N73n-llUfwBhM7yD","1cSqf71SV8bmEQQXrrXFuglcHFrNovava","1M6wAtWTEEkH78BJmvQ0A46bprmnqn6n9","1cjPACg2FghzMNourySzMETNqEojLuBzm","1dCsVL2DDkfBUaHmyRUFuUorNTC71843l"], JB553:["1wJfNuINc700zX8p7gKW-Vedgou0YhsUT","1Lhlp7Uog3vpbX4h9PMqMu77zI-_ocYWt","1vvx4laZfQHOrIWLgP6QNhMv8uDQ0s3MM","1EJPOGs3dSBz_j1exl9j_72C956I1fZAQ","1rvcBZkyMmY_TuDNeCUCIwOdHWkTrB7KJ","1Tg420-92W_jcfNpJCigIHV1Bp3doG2hS","1rVURLXiR8-CA-eQj__Dozw0cmMpFp0qM"]
+    JB1317:["1Hdun1A4gOTphTjibbsPu6h_UWs_8wrUQ","17SsPX99u3ZfgaamXx00e5JCisNnMVMh9","1Yalef9IUPjeDLjz2N73n-llUfwBhM7yD","1cSqf71SV8bmEQQXrrXFuglcHFrNovava","1M6wAtWTEEkH78BJmvQ0A46bprmnqn6n9","1cjPACg2FghzMNourySzMETNqEojLuBzm","1dCsVL2DDkfBUaHmyRUFuUorNTC71843l"], JB553:["1wJfNuINc700zX8p7gKW-Vedgou0YhsUT","1Lhlp7Uog3vpbX4h9PMqMu77zI-_ocYWt","1vvx4laZfQHOrIWLgP6QNhMv8uDQ0s3MM","1EJPOGs3dSBz_j1exl9j_72C956I1fZAQ","1rvcBZkyMmY_TuDNeCUCIwOdHWkTrB7KJ","1Tg420-92W_jcfNpJCigIHV1Bp3doG2hS","1rVURLXiR8-CA-eQj__Dozw0cmMpFp0qM"],
+    JB528:["1TM8LkF4dTs5_GCFIc-agCND86HxOKmDg","1K41LRyNh93m7IV3WcDi_2j2_p9TntbV7","13zdGvYMPSXqqVm40TLiYRwxAze-5cv9y"]
   };
   // Ảnh BÌA (cover) = Banner 02 (bộ banner mới) — ghi đè GIMG[0] làm ảnh đại diện card (2026-11-09).
   // JB139 & JB18 chưa có file Banner 02 nên tạm giữ Banner 2/9; JB553 không có banner, dùng GIMG[0].
@@ -909,7 +912,8 @@ document.documentElement.classList.add('js');
     JB707:"1JGc6beV1aF6YnhIuoHQ0YI5pfXERekv2", JB111A:"1kUl-Oo9szMwz9IxIeqKJcN1ORdtXMoi2", JB08LOT:"1ClpS6e7KX6qBqdxrnDxUYeDyTjBLBNl0",
     JB02:"12ZcvVSyFs2z2Q7G7XxTrghq_-MUsIJ2C", JB139:"1qZmnFuhtwhfbE7Mq6UNTBL6DtECeDIKP", JB18:"1JPwkUAJjKMBE639sn_Q7oN-rGWoN_NAM",
     JB708:"1GbwE237ZnaxpGT6lFVr8vFTHy6qlVm6K", JB619:"1fBlMm9-gqbTWsdk2piDEiNDSvrxV6O8-", JB622:"1VxstZADEHRNPpu6Vch3DWrJqZYiRjqZY",
-    JB367:"1lFWPxwwnjEY-qVurgGprozHUNxnNw30L", JB5502:"1m-do-ligH3R5T9CdYidqEnj5Pui3RdeQ"
+    JB367:"1lFWPxwwnjEY-qVurgGprozHUNxnNw30L", JB5502:"1m-do-ligH3R5T9CdYidqEnj5Pui3RdeQ",
+    JB528:"1TM8LkF4dTs5_GCFIc-agCND86HxOKmDg"
   };
   function gd(id){ return "https://lh3.googleusercontent.com/d/"+id+"=w1200"; }
   function driveImgs(ma){ var k=(ma||'').toUpperCase(); var a=GIMG[k]?GIMG[k].slice():[]; if(B29[k]){ if(a.length){ a[0]=B29[k]; } else { a=[B29[k]]; } } var seen={},out=[]; for(var i=0;i<a.length;i++){ if(a[i]&&!seen[a[i]]){ seen[a[i]]=1; out.push(a[i]); } } return out.map(gd); }

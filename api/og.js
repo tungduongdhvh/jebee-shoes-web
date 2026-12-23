@@ -8,7 +8,8 @@ const PRICE = {
   JB606:694000, JB27:626000, JB598:678000, JB286:734000, JB552:702000, JB182:260000,
   JB569:670000, JB1317:624000, JB2632:678000, JB20:670000, JB5359:750000, JB393:632000,
   JB707:726000, JB139:670000, JB111A:899000, JB18:518000, JB08LOT:200000, JB02:170000, JB553:734000,
-  JB708:669000, JB619:818000, JB622:724000, JB367:669000, JB5502:716000
+  JB708:669000, JB619:818000, JB622:724000, JB367:669000, JB5502:716000,
+  JB528:692000
 };
 
 // MA -> Google Drive file id (anh banner chinh cua mau)
@@ -22,7 +23,8 @@ const IMG = {
   JB707:"1JGc6beV1aF6YnhIuoHQ0YI5pfXERekv2", JB139:"1qZmnFuhtwhfbE7Mq6UNTBL6DtECeDIKP", JB111A:"1kUl-Oo9szMwz9IxIeqKJcN1ORdtXMoi2",
   JB18:"1JPwkUAJjKMBE639sn_Q7oN-rGWoN_NAM", JB08LOT:"1ClpS6e7KX6qBqdxrnDxUYeDyTjBLBNl0", JB02:"12ZcvVSyFs2z2Q7G7XxTrghq_-MUsIJ2C",
   JB553:"1wJfNuINc700zX8p7gKW-Vedgou0YhsUT", JB708:"1GbwE237ZnaxpGT6lFVr8vFTHy6qlVm6K", JB619:"1fBlMm9-gqbTWsdk2piDEiNDSvrxV6O8-",
-  JB622:"1VxstZADEHRNPpu6Vch3DWrJqZYiRjqZY", JB367:"1lFWPxwwnjEY-qVurgGprozHUNxnNw30L", JB5502:"1m-do-ligH3R5T9CdYidqEnj5Pui3RdeQ"
+  JB622:"1VxstZADEHRNPpu6Vch3DWrJqZYiRjqZY", JB367:"1lFWPxwwnjEY-qVurgGprozHUNxnNw30L", JB5502:"1m-do-ligH3R5T9CdYidqEnj5Pui3RdeQ",
+  JB528:"1TM8LkF4dTs5_GCFIc-agCND86HxOKmDg"
 };
 
 // MA -> ten hien thi (da lam sach)
@@ -55,7 +57,8 @@ const NAME = {
   JB619:"Giày sneaker chunky nữ độn đế tăng chiều cao 10cm phong cách Hàn Quốc",
   JB622:"Giày sneaker nữ kẻ sọc độn đế tăng chiều cao 11cm năng động",
   JB367:"Giày sneaker cổ cao nữ độn đế tăng chiều cao 7cm cá tính",
-  JB5502:"Giày sneaker chunky nữ độn đế tăng chiều cao 10cm êm chân"
+  JB5502:"Giày sneaker chunky nữ độn đế tăng chiều cao 10cm êm chân",
+  JB528:"Giày sneaker nữ độn đế tăng chiều cao 9cm, da mềm cao cấp, đế PU siêu nhẹ"
 };
 
 function attrEsc(s){
