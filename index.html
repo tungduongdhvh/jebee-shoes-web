@@ -566,6 +566,8 @@ src="https://www.facebook.com/tr?id=1610885197344731&ev=PageView&noscript=1"
       </div>
       <div class="filters" id="filters">
         <button class="on" data-filter="all">Tất cả</button>
+        <button data-filter="new">🆕 Hàng mới về</button>
+        <button data-filter="hot">🔥 Bán chạy</button>
         <button data-filter="7-8">Độn 7–8cm</button>
         <button data-filter="9-10">Độn 9–10cm</button>
         <button data-filter="11-13">Độn 11–13cm</button>
@@ -1176,6 +1178,13 @@ document.documentElement.classList.add('js');
     JB18:{b:1528,s:4.6}, JB08LOT:{b:1200,s:4.8}, JB111A:{b:12,s:5.0}, JB02:{b:673,s:4.8}
   };
   function fmtSold(n){ n=+n||0; return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.'); }
+  // ===== Phân loại NGOÀI chiều cao (bộ lọc 🆕 Hàng mới về / 🔥 Bán chạy) =====
+  // NEWIN: mẫu "Hàng mới về" — thêm/bớt mã tại đây (ghi mã JB in hoa).
+  var NEWIN={ JB528:1 };
+  // HOT_MIN: mẫu có lượt bán TikTok (SOLD[ma].b) >= mốc này → "Bán chạy" (tự cập nhật theo SOLD).
+  var HOT_MIN=1000;
+  function isNew(ma){ return !!NEWIN[(ma||'').toUpperCase()]; }
+  function isHot(ma){ var s=SOLD[(ma||'').toUpperCase()]; return !!(s && s.b>=HOT_MIN); }
   var DABAN={};  // mã -> SỐ ĐÃ BÁN THẬT từ POS (analytics/sale product_count), đổ vào khi tải PRODUCTS. Số sao vẫn lấy từ SOLD.
   function soldLine(ma){
     var k=(ma||'').toUpperCase(); var d=SOLD[k];
@@ -1766,10 +1775,14 @@ document.documentElement.classList.add('js');
     var typing=(curSearchRaw!=='');   // khách đang gõ tìm kiếm (chữ hoặc giá) → hiện hết kết quả, bỏ giới hạn 6 mẫu
     var cards=document.querySelectorAll('#grid .card'); var count=0, extra=0, shown=0;
     cards.forEach(function(c){
+      var ma=(c.getAttribute('data-ma')||'').toUpperCase();
       var passText=(!q || (c.getAttribute('data-search')||'').indexOf(q)>=0);
-      var passHeight=(curFilter==='all'||c.getAttribute('data-h')===curFilter);
+      var passCat=(curFilter==='all') ? true
+                : (curFilter==='new') ? isNew(ma)
+                : (curFilter==='hot') ? isHot(ma)
+                : (c.getAttribute('data-h')===curFilter);
       var passPrice=priceOK(parseInt(c.getAttribute('data-price')||'0',10));
-      var match=passText && passHeight && passPrice;
+      var match=passText && passCat && passPrice;
       var show=match;
       if(match && !typing && !expanded){ count++; if(count>LIMIT){ show=false; extra++; } }
       c.classList.toggle('hide',!show);
