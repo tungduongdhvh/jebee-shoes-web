@@ -46,7 +46,7 @@ const NAME = {
   JB2632:"Boot Nữ Cao 9cm - Đế Xuồng, Chống Trơn Trượt, Da Bò Tách Cao Cấp",
   JB20:"Bốt cổ cao da trơn cao cấp đế polyurethane siêu nhẹ cao 7cm",
   JB5359:"Giày thể thao cá tính cao 9cm, da bò tách lớp cao cấp",
-  JB393:"Giày thể thao đế xuồng cao 9cm da bò thật hàng QC L1 cao cấp siêu nhẹ",
+  JB393:"Giày thể thao đế xuồng cao 8,5cm da bò thật hàng QC L1 cao cấp siêu nhẹ",
   JB707:"Giày nữ 13cm phối đồ dễ dàng, hàng L1 QC da bò đế siêu nhẹ",
   JB139:"Giày thể thao nữ đế bằng tăng chiều cao 10cm chất liệu da bò cao cấp",
   JB111A:"Giày thể thao lông cừu Mông Cổ thật, giữ ấm chân, đế siêu mềm cao 5cm",
